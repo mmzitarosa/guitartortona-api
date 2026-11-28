@@ -17,6 +17,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Ciclo di vita: DRAFT -> (conferma) COMPLETED.
+ * A differenza della ricevuta usato (DRAFT -> PENDING -> COMPLETED) la fattura ha un solo passaggio: non ha lettere
+ * da assegnare né numero progressivo da attribuire alla registrazione, e il numero lo porta già il fornitore.
+ * La differenza è voluta: non allinearla alla ricevuta.
+ */
 @RequiredArgsConstructor
 @Service @Transactional
 public class IncomingInvoiceService {
@@ -76,7 +82,7 @@ public class IncomingInvoiceService {
 	 * PUT /incomingInvoice/{id}
 	 */
 	public IncomingInvoiceDetailDTO updateIncomingInvoice(Long id, IncomingInvoiceInput input) {
-		IncomingInvoiceEntity incomingInvoice = getIncomingInvoice(id);
+		IncomingInvoiceEntity incomingInvoice = getEditableIncomingInvoice(id);
 
 		// Trova o crea supplier
 		SupplierEntity supplier = supplierService.findOrCreateSupplier(input.supplier());
@@ -101,6 +107,7 @@ public class IncomingInvoiceService {
 
 	/**
 	 * PATCH /incomingInvoice/{id}/complete
+	 * DRAFT -> COMPLETED: unico passaggio di stato della fattura (vedi la descrizione della classe).
 	 */
 	public IncomingInvoiceDetailDTO completeIncomingInvoice(Long id) {
 		IncomingInvoiceEntity incomingInvoice = getIncomingInvoice(id);
@@ -127,7 +134,7 @@ public class IncomingInvoiceService {
 
 		if (incomingInvoice.isArchived())
 			return;
-		if (!incomingInvoice.isDraft() && !currentUser.isAdmin())
+		if (!incomingInvoice.canBeArchivedBy(currentUser.isAdmin()))
 			throw new ConflictException("INVOICE_NOT_ARCHIVABLE", "Only draft invoices can be archived: " + id);
 
 		incomingInvoice.setArchived(true);
@@ -166,7 +173,7 @@ public class IncomingInvoiceService {
 	 */
 	protected IncomingInvoiceEntity getEditableIncomingInvoice(long id) {
 		IncomingInvoiceEntity incomingInvoice = getIncomingInvoice(id);
-		if (incomingInvoice.isArchived() || (!incomingInvoice.isDraft() && !currentUser.isAdmin()))
+		if (!incomingInvoice.canBeEditedBy(currentUser.isAdmin()))
 			throw new ConflictException("INVOICE_NOT_EDITABLE", "Invoice is not editable: " + id);
 		return incomingInvoice;
 	}

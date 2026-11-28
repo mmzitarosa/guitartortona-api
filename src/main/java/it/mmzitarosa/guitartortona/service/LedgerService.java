@@ -52,7 +52,8 @@ public class LedgerService {
 		ledgerEntry.setAmount(input.getAmount());
 		ledgerEntry.setNotes(input.getNotes());
 
-		// Anche se primo inserimento la salvo già come COMPLETED, //TODO capire se necessaria validazione e salvarlo come DRAFT
+		// Una riga inserita a mano è già verificata da chi la scrive, quindi nasce COMPLETED;
+		// solo le righe generate da altri documenti (vedi createAutoEntry) restano PENDING finché non vengono controllate
 		ledgerEntry.setStatus(Status.COMPLETED);
 		// Salvo record su DB
 		ledgerEntry = repository.save(ledgerEntry);
