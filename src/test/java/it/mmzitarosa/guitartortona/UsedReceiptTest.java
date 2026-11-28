@@ -519,6 +519,13 @@ class UsedReceiptTest {
 		assertEquals("1/26 B", items.get(1).reference());
 	}
 
+	@Test void listShowsCustomerCity() {
+		UsedReceiptDetailDTO receipt = registered(LocalDate.of(2026, 2, 10), true, "Strato");
+		var listed = service.getAllUsedReceipts(false, Sort.by("id")).stream().filter(r -> r.id().equals(receipt.id())).findFirst().orElseThrow();
+		assertEquals("Rossi Mario", listed.customer());
+		assertEquals("Tortona", listed.customerCity());
+	}
+
 	@Test void receiptIsFoundByInternalCode() {
 		UsedReceiptDetailDTO receipt = registered(LocalDate.of(2026, 2, 10), true, "Strato");
 		assertEquals(receipt.id(), service.getUsedReceiptDetailByCode(receipt.internalCode().toLowerCase()).id());

@@ -1,6 +1,8 @@
 package it.mmzitarosa.guitartortona;
 
+import it.mmzitarosa.guitartortona.dto.purchase.incominginvoice.IncomingInvoiceInput;
 import it.mmzitarosa.guitartortona.dto.purchase.incominginvoice.IncomingInvoiceListDTO;
+import it.mmzitarosa.guitartortona.dto.supplier.SupplierInput;
 import it.mmzitarosa.guitartortona.entity.CategoryEntity;
 import it.mmzitarosa.guitartortona.entity.IncomingInvoiceEntity;
 import it.mmzitarosa.guitartortona.entity.ProductEntity;
@@ -157,6 +159,36 @@ class InvoiceArchiveTest {
 		IncomingInvoiceEntity draft = invoice("D1", Status.DRAFT);
 		service.archiveIncomingInvoice(draft.getId());
 		assertTrue(invoices.findById(draft.getId()).orElseThrow().isArchived());
+	}
+
+	@Test void updateFollowsTheEditableRules() {
+		IncomingInvoiceEntity draft = invoice("D1", Status.DRAFT);
+		IncomingInvoiceEntity completed = invoice("C1", Status.COMPLETED);
+		IncomingInvoiceEntity archived = invoice("A1", Status.DRAFT);
+		service.archiveIncomingInvoice(archived.getId());
+		em.flush();
+
+		assertDoesNotThrow(() -> service.updateIncomingInvoice(draft.getId(), changes("D1")));
+		assertThrows(ConflictException.class, () -> service.updateIncomingInvoice(completed.getId(), changes("C1")));
+
+		asAdmin(true);
+		assertDoesNotThrow(() -> service.updateIncomingInvoice(completed.getId(), changes("C1")));
+		assertThrows(ConflictException.class, () -> service.updateIncomingInvoice(archived.getId(), changes("A1")));
+	}
+
+	private IncomingInvoiceInput changes(String number) {
+		return new IncomingInvoiceInput(number, new SupplierInput(supplier.getId(), null), LocalDate.now(), 20.0, "modificata");
+	}
+
+	@Test void listReportsTotalQuantityOfItems() {
+		IncomingInvoiceEntity draft = invoice("D1", Status.DRAFT);
+		productOn(draft);
+		productOn(draft);
+		em.clear();
+
+		IncomingInvoiceListDTO listed = service.getAllIncomingInvoices(false, Sort.unsorted()).stream()
+				.filter(dto -> draft.getId().equals(dto.id())).findFirst().orElseThrow();
+		assertEquals(2, listed.quantity());
 	}
 
 	@Test void archivedInvoiceIsHiddenFromNonAdmins() {

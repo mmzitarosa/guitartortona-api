@@ -23,5 +23,20 @@ public abstract class PurchaseEntity extends StatusEntity {
 
 	@Exclude @OneToMany(mappedBy = "purchase") @OrderBy("id ASC") private List<PurchaseItemEntity> items = new ArrayList<>();
 
+	/**
+	 * Regola comune a fatture e ricevute: un documento archiviato è di sola lettura per tutti;
+	 * gli utenti modificano solo le bozze, gli admin anche i documenti confermati o registrati.
+	 */
+	public boolean canBeEditedBy(boolean admin) {
+		return !isArchived() && (isDraft() || admin);
+	}
+
+	/**
+	 * Regola comune a fatture e ricevute: gli utenti archiviano solo le bozze, gli admin qualsiasi documento.
+	 */
+	public boolean canBeArchivedBy(boolean admin) {
+		return isDraft() || admin;
+	}
+
 	//TODO: Aggiungere documento allegato
 }

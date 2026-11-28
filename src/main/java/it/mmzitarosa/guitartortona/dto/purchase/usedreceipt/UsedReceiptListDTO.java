@@ -15,6 +15,7 @@ public record UsedReceiptListDTO(
 		Long id,
 		@JsonFormat(pattern = "dd/MM/yyyy") LocalDate date,
 		String customer,
+		String customerCity,
 		String number,
 		Double amount,
 		Status status,
@@ -52,7 +53,7 @@ public record UsedReceiptListDTO(
 	}
 
 	public static UsedReceiptListDTO of(UsedReceiptEntity entity) {
-		return new UsedReceiptListDTO(entity.getId(), entity.getDate(), entity.getCustomerFullName(), entity.getReference(), entity.getAmount(), entity.getStatus(),
+		return new UsedReceiptListDTO(entity.getId(), entity.getDate(), entity.getCustomerFullName(), entity.getCustomerCity(), entity.getReference(), entity.getAmount(), entity.getStatus(),
 				entity.getItems().stream().map(i -> Item.of(entity, i)).toList());
 	}
 }

@@ -12,6 +12,8 @@ public record IncomingInvoiceListDTO(
 		@JsonFormat(pattern = "dd/MM/yyyy") LocalDate date,
 		String number,
 		Double amount,
+		/** Numero totale di pezzi delle righe della fattura */
+		int quantity,
 		Status status
 ) {
 	public static IncomingInvoiceListDTO of(IncomingInvoiceEntity entity) {
@@ -21,6 +23,7 @@ public record IncomingInvoiceListDTO(
 				entity.getDate(),
 				entity.getNumber(),
 				entity.getAmount(),
+				entity.getItems().stream().mapToInt(item -> item.getQuantity() == null ? 0 : item.getQuantity()).sum(),
 				entity.getStatus()
 		);
 	}

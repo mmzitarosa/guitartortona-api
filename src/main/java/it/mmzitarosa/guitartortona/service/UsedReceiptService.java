@@ -37,12 +37,16 @@ import java.util.Optional;
 /**
  * Ciclo di vita: DRAFT -> (conferma) PENDING -> (registra) COMPLETED.
  * Le lettere dei prodotti nascono alla conferma, il numero alla registra: nessuno dei due cambia più.
+ * Il doppio passaggio (conferma + registra) è voluto: dopo la conferma la ricevuta si può stampare e far firmare,
+ * ma il numero progressivo e la riga di brogliaccio nascono solo quando viene registrata. La fattura (un solo passaggio)
+ * è diversa di proposito: vedi IncomingInvoiceService.
  */
 @RequiredArgsConstructor
 @Service @Transactional
 public class UsedReceiptService {
 
 	private static final String LEDGER_FIELD = "ledger";
+	private static final String LEDGER_DESCRIPTION = "Pagato materiale usato";
 
 	/** Cosa fare della riga di brogliaccio quando si elimina definitivamente la ricevuta */
 	public enum LedgerChoice { ALIGN, IGNORE }
@@ -150,14 +154,7 @@ public class UsedReceiptService {
 		if (receipt.isArchived() || !receipt.isPending())
 			throw new ConflictException("USED_RECEIPT_NOT_PENDING", "Only confirmed receipts can be registered: " + id);
 
-		int year = receipt.getDate().getYear();
-		counterRepository.createIfMissing(year);
-		UsedReceiptCounterEntity counter = counterRepository.findByYearForUpdate(year).orElseThrow();
-		counter.setLastNumber(counter.getLastNumber() + 1);
-		counterRepository.save(counter);
-
-		receipt.setYear(year);
-		receipt.setNumber(counter.getLastNumber());
+		assignNumber(receipt);
 		// Le ricevute confermate prima che la lettera nascesse alla conferma ne sono ancora prive
 		for (PurchaseItemEntity item : receipt.getItems())
 			if (item.getLetter() == null)
@@ -165,8 +162,8 @@ public class UsedReceiptService {
 		receipt.setStatus(Status.COMPLETED);
 		repository.save(receipt);
 
-		ledgerService.createAutoEntry(receipt.getDate(), receipt.getReference(), receipt.getDate(), "Pagato materiale usato",
-				receipt.getCustomerFullName() == null ? "" : receipt.getCustomerFullName(), PaymentMethod.CASH, MovementType.EXPENSE, receipt.getAmount(), receipt.getId());
+		ledgerService.createAutoEntry(receipt.getDate(), receipt.getReference(), receipt.getDate(), LEDGER_DESCRIPTION,
+				ledgerReason(receipt), PaymentMethod.CASH, MovementType.EXPENSE, receipt.getAmount(), receipt.getId());
 
 		return detail(receipt);
 	}
@@ -181,7 +178,7 @@ public class UsedReceiptService {
 
 		if (receipt.isArchived())
 			return;
-		if (!receipt.isDraft() && !currentUser.isAdmin())
+		if (!receipt.canBeArchivedBy(currentUser.isAdmin()))
 			throw new ConflictException("USED_RECEIPT_NOT_ARCHIVABLE", "Only draft receipts can be archived: " + id);
 
 		if (receipt.isCompleted() && hasSoldItems(receipt))
@@ -270,6 +267,20 @@ public class UsedReceiptService {
 	}
 
 	/**
+	 * Helper: numero progressivo dell'anno della data ricevuta (non della registrazione); il contatore è bloccato in scrittura
+	 */
+	private void assignNumber(UsedReceiptEntity receipt) {
+		int year = receipt.getDate().getYear();
+		counterRepository.createIfMissing(year);
+		UsedReceiptCounterEntity counter = counterRepository.findByYearForUpdate(year).orElseThrow();
+		counter.setLastNumber(counter.getLastNumber() + 1);
+		counterRepository.save(counter);
+
+		receipt.setYear(year);
+		receipt.setNumber(counter.getLastNumber());
+	}
+
+	/**
 	 * Helper: dettaglio con riga di brogliaccio collegata e, per l'admin, la differenza da allineare
 	 */
 	private UsedReceiptDetailDTO detail(UsedReceiptEntity receipt) {
@@ -353,7 +364,7 @@ public class UsedReceiptService {
 	 */
 	protected UsedReceiptEntity getEditableUsedReceipt(long id) {
 		UsedReceiptEntity receipt = getUsedReceipt(id);
-		if (receipt.isArchived() || (!receipt.isDraft() && !currentUser.isAdmin()))
+		if (!receipt.canBeEditedBy(currentUser.isAdmin()))
 			throw new ConflictException("USED_RECEIPT_NOT_EDITABLE", "Receipt is not editable: " + id);
 		return receipt;
 	}
