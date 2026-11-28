@@ -37,8 +37,9 @@ public class CustomerController {
 	}
 
 	@PatchMapping("/customer/{id}/archive")
-	public void archiveCustomer(@PathVariable long id) {
+	public ResponseEntity<Void> archiveCustomer(@PathVariable long id) {
 		service.archiveCustomer(id);
+		return ResponseEntity.noContent().build();
 	}
 
 	@PatchMapping("/customer/{id}/restore")
@@ -47,8 +48,9 @@ public class CustomerController {
 	}
 
 	@DeleteMapping("/customer/{id}")
-	public void deleteCustomer(@PathVariable long id) {
+	public ResponseEntity<Void> deleteCustomer(@PathVariable long id) {
 		service.deleteCustomer(id);
+		return ResponseEntity.noContent().build();
 	}
 
 }

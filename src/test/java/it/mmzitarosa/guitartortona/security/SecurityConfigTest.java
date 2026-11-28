@@ -112,7 +112,7 @@ class SecurityConfigTest {
 			mvc.perform(delete("/api/v1/customer/1").with(withRole(role))).andExpect(status().isForbidden());
 		}
 		mvc.perform(get("/api/v1/archive/customers").with(withRole(Roles.ADMIN))).andExpect(status().isOk());
-		mvc.perform(patch("/api/v1/customer/1/archive").with(withRole(Roles.ADMIN))).andExpect(status().isOk());
+		mvc.perform(patch("/api/v1/customer/1/archive").with(withRole(Roles.ADMIN))).andExpect(status().isNoContent());
 	}
 
 	@Test void archivedReceiptsAndRestoreAreAdminOnly() throws Exception {
