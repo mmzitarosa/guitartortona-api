@@ -177,6 +177,17 @@ class InvoiceArchiveTest {
 		return new IncomingInvoiceInput(number, new SupplierInput(supplier.getId(), null), LocalDate.now(), 20.0, "modificata");
 	}
 
+	@Test void listReportsTotalQuantityOfItems() {
+		IncomingInvoiceEntity draft = invoice("D1", Status.DRAFT);
+		productOn(draft);
+		productOn(draft);
+		em.clear();
+
+		IncomingInvoiceListDTO listed = service.getAllIncomingInvoices(false, Sort.unsorted()).stream()
+				.filter(dto -> draft.getId().equals(dto.id())).findFirst().orElseThrow();
+		assertEquals(2, listed.quantity());
+	}
+
 	@Test void archivedInvoiceIsHiddenFromNonAdmins() {
 		IncomingInvoiceEntity draft = invoice("D1", Status.DRAFT);
 		service.archiveIncomingInvoice(draft.getId());
