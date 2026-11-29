@@ -45,7 +45,6 @@ import java.util.Optional;
 @Service @Transactional
 public class UsedReceiptService {
 
-	private static final String LEDGER_FIELD = "ledger";
 	private static final String LEDGER_DESCRIPTION = "Pagato materiale usato";
 
 	/** Cosa fare della riga di brogliaccio quando si elimina definitivamente la ricevuta */
@@ -58,6 +57,7 @@ public class UsedReceiptService {
 	private final SaleRepository saleRepository;
 	private final CustomerService customerService;
 	private final LedgerService ledgerService;
+	private final UsedReceiptLedgerService ledgerAlignment;
 	private final AuditLogRepository auditLogRepository;
 	private final CurrentUser currentUser;
 
@@ -163,7 +163,7 @@ public class UsedReceiptService {
 		repository.save(receipt);
 
 		ledgerService.createAutoEntry(receipt.getDate(), receipt.getReference(), receipt.getDate(), LEDGER_DESCRIPTION,
-				ledgerReason(receipt), PaymentMethod.CASH, MovementType.EXPENSE, receipt.getAmount(), receipt.getId());
+				UsedReceiptLedgerService.ledgerReason(receipt), PaymentMethod.CASH, MovementType.EXPENSE, receipt.getAmount(), receipt.getId());
 
 		return detail(receipt);
 	}
@@ -215,14 +215,7 @@ public class UsedReceiptService {
 		if (hasSoldItems(receipt))
 			throw new ConflictException("USED_RECEIPT_HAS_SALES", "Receipt has products already sold: " + id);
 
-		Optional<LedgerEntryEntity> row = ledgerService.findByUsedReceipt(id).filter(e -> !e.isArchived());
-		if (row.isPresent()) {
-			if (ledger == null)
-				throw new ConflictException("USED_RECEIPT_LEDGER_CHOICE_REQUIRED", "Choose what to do with the ledger entry of receipt: " + id);
-			if (ledger == LedgerChoice.ALIGN)
-				ledgerService.archiveLedgerEntry(row.get().getId());
-			audit(receipt, ledger == LedgerChoice.ALIGN ? AuditLogEntity.ALIGN : AuditLogEntity.IGNORE, "Ledger entry " + row.get().getId() + " on receipt deletion");
-		}
+		ledgerAlignment.resolveOnDelete(receipt, ledger);
 
 		// I trigger sullo stock partono solo se le righe vengono cancellate esplicitamente (non dal cascade del DB)
 		purchaseItemRepository.deleteAll(new ArrayList<>(receipt.getItems()));
@@ -240,14 +233,7 @@ public class UsedReceiptService {
 	 */
 	public UsedReceiptDetailDTO alignLedger(Long id) {
 		UsedReceiptEntity receipt = getUsedReceipt(id);
-		LedgerAlignmentDTO alignment = pendingAlignment(receipt)
-				.orElseThrow(() -> new ConflictException("USED_RECEIPT_LEDGER_ALIGNED", "Nothing to align for receipt: " + id));
-
-		if (alignment.action() == LedgerAlignmentDTO.Action.ARCHIVE)
-			ledgerService.archiveLedgerEntry(alignment.ledgerEntryId());
-		else
-			ledgerService.alignEntry(ledgerService.getLedgerEntry(alignment.ledgerEntryId()), receipt.getDate(), ledgerReason(receipt), receipt.getAmount());
-		audit(receipt, AuditLogEntity.ALIGN, describe(alignment));
+		ledgerAlignment.align(receipt);
 
 		return detail(receipt);
 	}
@@ -258,10 +244,7 @@ public class UsedReceiptService {
 	 */
 	public UsedReceiptDetailDTO ignoreLedger(Long id) {
 		UsedReceiptEntity receipt = getUsedReceipt(id);
-		LedgerAlignmentDTO alignment = pendingAlignment(receipt)
-				.orElseThrow(() -> new ConflictException("USED_RECEIPT_LEDGER_ALIGNED", "Nothing to ignore for receipt: " + id));
-
-		audit(receipt, AuditLogEntity.IGNORE, describe(alignment));
+		ledgerAlignment.ignore(receipt);
 
 		return detail(receipt);
 	}
@@ -286,61 +269,7 @@ public class UsedReceiptService {
 	private UsedReceiptDetailDTO detail(UsedReceiptEntity receipt) {
 		Optional<LedgerEntryEntity> row = ledgerService.findByUsedReceipt(receipt.getId());
 		return UsedReceiptDetailDTO.of(receipt, row.map(LedgerEntryEntity::getId).orElse(null),
-				row.map(LedgerEntryEntity::isArchived).orElse(false), pendingAlignment(receipt).orElse(null));
-	}
-
-	/**
-	 * Helper: differenza tra ricevuta registrata e riga collegata. Non c'è nulla da proporre se la riga è già eliminata
-	 * o se coincide con la ricevuta; una ricevuta eliminata propone di eliminare anche la riga.
-	 */
-	private Optional<LedgerAlignmentDTO> pendingAlignment(UsedReceiptEntity receipt) {
-		if (!currentUser.isAdmin() || !receipt.isCompleted())
-			return Optional.empty();
-		return proposal(receipt).filter(alignment -> !alreadyIgnored(receipt, alignment));
-	}
-
-	/**
-	 * Helper: una differenza già ignorata non viene riproposta finché la ricevuta o la riga non cambiano ancora
-	 */
-	private boolean alreadyIgnored(UsedReceiptEntity receipt, LedgerAlignmentDTO alignment) {
-		return auditLogRepository.findFirstByEntityTypeAndEntityIdAndFieldOrderByIdDesc("UsedReceipt", receipt.getId(), LEDGER_FIELD)
-				.filter(l -> AuditLogEntity.IGNORE.equals(l.getOperation()) && describe(alignment).equals(l.getNewValue()))
-				.isPresent();
-	}
-
-	private Optional<LedgerAlignmentDTO> proposal(UsedReceiptEntity receipt) {
-		return ledgerService.findByUsedReceipt(receipt.getId()).filter(e -> !e.isArchived()).flatMap(row -> {
-			LedgerAlignmentDTO.Values current = new LedgerAlignmentDTO.Values(row.getDate(), row.getReason(), row.getAmount());
-			if (receipt.isArchived())
-				return Optional.of(new LedgerAlignmentDTO(row.getId(), LedgerAlignmentDTO.Action.ARCHIVE, current, null));
-			LedgerAlignmentDTO.Values proposed = new LedgerAlignmentDTO.Values(receipt.getDate(), ledgerReason(receipt), receipt.getAmount());
-			boolean same = Objects.equals(current.date(), proposed.date()) && Objects.equals(current.reason(), proposed.reason())
-					&& current.amount() != null && proposed.amount() != null && Math.abs(current.amount() - proposed.amount()) < 0.005;
-			return same ? Optional.empty() : Optional.of(new LedgerAlignmentDTO(row.getId(), LedgerAlignmentDTO.Action.UPDATE, current, proposed));
-		});
-	}
-
-	private static String ledgerReason(UsedReceiptEntity receipt) {
-		return receipt.getCustomerFullName() == null ? "" : receipt.getCustomerFullName();
-	}
-
-	private static String describe(LedgerAlignmentDTO alignment) {
-		return "Ledger entry " + alignment.ledgerEntryId() + " " + alignment.action() + ": " + alignment.current() + " -> " + alignment.proposed();
-	}
-
-	/**
-	 * Helper: la scelta sul brogliaccio è una decisione dell'utente, non una modifica di un campo: va nel registro di audit
-	 */
-	private void audit(UsedReceiptEntity receipt, String operation, String detail) {
-		AuditLogEntity log = new AuditLogEntity();
-		log.setCreatedDate(LocalDateTime.now());
-		log.setUsername(currentUser.username());
-		log.setEntityType("UsedReceipt");
-		log.setEntityId(receipt.getId());
-		log.setOperation(operation);
-		log.setField(LEDGER_FIELD);
-		log.setNewValue(detail);
-		auditLogRepository.save(log);
+				row.map(LedgerEntryEntity::isArchived).orElse(false), ledgerAlignment.pendingAlignment(receipt).orElse(null));
 	}
 
 	/**
