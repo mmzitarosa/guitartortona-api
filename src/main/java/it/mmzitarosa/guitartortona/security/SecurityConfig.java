@@ -25,7 +25,7 @@ import java.util.List;
 /**
  * API stateless protetta da JWT emessi da Keycloak (resource server).
  * <ul>
- *   <li>GET /api/v1/**: app-user, app-admin, guitarlab-viewer</li>
+ *   <li>GET /api/v1/**: app-user, app-admin, app-viewer</li>
  *   <li>POST/PUT/PATCH /api/v1/**: app-user, app-admin</li>
  *   <li>DELETE /api/v1/**: app-admin; GET /api/v1/audit: app-admin</li>
  *   <li>actuator: sulla porta di management separata (non esposta) e' libero per probe/Prometheus; sulla porta dell'API solo health e' pubblico, il resto richiede app-admin</li>

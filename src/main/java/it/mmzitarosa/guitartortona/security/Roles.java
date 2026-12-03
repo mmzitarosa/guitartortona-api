@@ -8,7 +8,7 @@ public final class Roles {
 	/** Utente applicazione: lettura e scrittura (no cancellazione). */
 	public static final String USER = "app-user";
 	/** Sola lettura. */
-	public static final String VIEWER = "guitarlab-viewer";
+	public static final String VIEWER = "app-viewer";
 
 	private Roles() {}
 
