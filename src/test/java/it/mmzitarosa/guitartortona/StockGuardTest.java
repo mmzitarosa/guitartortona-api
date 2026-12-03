@@ -48,7 +48,7 @@ import static org.mockito.Mockito.when;
 		"spring.jpa.hibernate.ddl-auto=none"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({UsedReceiptService.class, PurchaseItemService.class, CustomerService.class, LedgerService.class, BankService.class,
+@Import({UsedReceiptService.class, UsedReceiptLedgerService.class, PurchaseItemService.class, CustomerService.class, LedgerService.class, BankService.class,
 		ProductService.class, CategoryService.class, BrandService.class, IncomingInvoiceService.class, SupplierService.class})
 class StockGuardTest {
 
