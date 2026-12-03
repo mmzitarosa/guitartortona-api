@@ -12,6 +12,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -24,7 +25,7 @@ import java.util.List;
 /**
  * API stateless protetta da JWT emessi da Keycloak (resource server).
  * <ul>
- *   <li>GET /api/v1/**: app-user, app-admin, guitarlab-viewer</li>
+ *   <li>GET /api/v1/**: app-user, app-admin, app-viewer</li>
  *   <li>POST/PUT/PATCH /api/v1/**: app-user, app-admin</li>
  *   <li>DELETE /api/v1/**: app-admin; GET /api/v1/audit: app-admin</li>
  *   <li>actuator: sulla porta di management separata (non esposta) e' libero per probe/Prometheus; sulla porta dell'API solo health e' pubblico, il resto richiede app-admin</li>
@@ -37,6 +38,8 @@ import java.util.List;
 public class SecurityConfig {
 
 	@Value("${app.security.enabled:true}") private boolean securityEnabled;
+	@Value("${app.security.roles-client:}") private String rolesClient;
+	@Value("${app.view-as.enabled:false}") private boolean viewAsEnabled;
 	@Value("${app.cors.allowed-origins:}") private List<String> allowedOrigins;
 	// Porta actuator separata (es. 8081): raggiungibile solo dentro il cluster, non esposta dall'Ingress. -1 = stessa porta dell'API
 	@Value("${management.server.port:-1}") private int managementPort;
@@ -50,6 +53,11 @@ public class SecurityConfig {
 		if (!securityEnabled) {
 			log.warn("!!! app.security.enabled=false: AUTENTICAZIONE DISABILITATA. Usare solo in sviluppo locale !!!");
 			return http.authorizeHttpRequests(a -> a.anyRequest().permitAll()).build();
+		}
+
+		if (viewAsEnabled) {
+			log.warn("app.view-as.enabled=true: gli admin possono simulare un ruolo inferiore (X-View-As). Solo per ambienti di test");
+			http.addFilterAfter(new ViewAsFilter(), BearerTokenAuthenticationFilter.class);
 		}
 
 		return http
@@ -78,7 +86,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.PUT, "/api/v1/**").hasAnyRole(Roles.USER, Roles.ADMIN)
 						.requestMatchers(HttpMethod.PATCH, "/api/v1/**").hasAnyRole(Roles.USER, Roles.ADMIN)
 						.anyRequest().denyAll())
-				.oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(new KeycloakRolesConverter())))
+				.oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(new KeycloakRolesConverter(rolesClient))))
 				.build();
 	}
 
@@ -91,7 +99,7 @@ public class SecurityConfig {
 		CorsConfiguration config = new CorsConfiguration();
 		config.setAllowedOrigins(allowedOrigins.stream().filter(o -> !o.isBlank()).toList());
 		config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-		config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
+		config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", ViewAsFilter.HEADER));
 		config.setMaxAge(3600L);
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

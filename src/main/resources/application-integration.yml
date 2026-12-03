@@ -1,0 +1,9 @@
+spring:
+  flyway:
+    # Solo per l'ambiente integration: il DB viene ricreato a ogni avvio (vedi IntegrationFlywayConfig)
+    clean-disabled: false
+    locations: classpath:db/migration,classpath:db/seed
+app:
+  view-as:
+    # Gli admin possono simulare un ruolo inferiore con l'header X-View-As (mai in produzione)
+    enabled: true

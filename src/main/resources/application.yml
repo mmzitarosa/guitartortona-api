@@ -56,6 +56,9 @@ app:
   security:
     # NON disabilitare in staging/produzione: solo il profilo "local" lo spegne
     enabled: true
+    # Client Keycloak del front-end dell'ambiente: i ruoli sono i suoi client role e il token deve essere emesso per lui.
+    # Vuoto = realm role (solo test/locale).
+    roles-client: ${KEYCLOAK_ROLES_CLIENT:}
   cors:
     # Origin del frontend, separati da virgola. Sovrascrivibile con CORS_ALLOWED_ORIGINS
     allowed-origins: ${CORS_ALLOWED_ORIGINS:https://vue.guitar.lab,https://vue-staging.guitar.lab}
