@@ -3,3 +3,10 @@ spring:
     # Solo per l'ambiente integration: il DB viene ricreato a ogni avvio (vedi IntegrationFlywayConfig)
     clean-disabled: false
     locations: classpath:db/migration,classpath:db/seed
+app:
+  security:
+    # Ruoli come client role del client dedicato: chi non li ha non accede (utenti di produzione esclusi)
+    roles-client: guitartortona-web-integration
+  view-as:
+    # Gli admin possono simulare un ruolo inferiore con l'header X-View-As (mai in produzione)
+    enabled: true

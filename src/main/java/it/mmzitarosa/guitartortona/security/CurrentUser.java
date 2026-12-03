@@ -34,7 +34,9 @@ public class CurrentUser {
 		if (auth == null) return "system";
 		if (auth.getPrincipal() instanceof Jwt jwt) {
 			String preferred = jwt.getClaimAsString("preferred_username");
-			return preferred != null ? preferred : jwt.getSubject();
+			String name = preferred != null ? preferred : jwt.getSubject();
+			// Admin che simula un ruolo inferiore: nell'audit resta l'utente reale, con il ruolo simulato
+			return auth instanceof ViewAsFilter.ViewAsAuthentication v ? name + " (come " + v.getViewAs() + ")" : name;
 		}
 		return auth.getName();
 	}
