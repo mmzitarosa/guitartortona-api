@@ -1,0 +1,199 @@
+name: CI/CD - Build & Deploy to Integration
+
+# Ogni push (qualsiasi branch) produce una build SNAPSHOT e la rilascia nell'ambiente integration.
+# Il tag SNAPSHOT è solo un tag dell'immagine Docker: non si creano tag git (falsano il calcolo delle versioni RC/produzione).
+on:
+  push:
+    branches:
+      - '**'
+
+permissions:
+  contents: read
+
+# Vince l'ultimo push: l'ambiente integration ha un solo deploy alla volta
+concurrency:
+  group: integration-deploy
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '21'
+  MAVEN_OPTS: -Dhttp.keepAlive=false -Dmaven.wagon.http.pool=false -Dmaven.wagon.httpconnectionManager.ttlSeconds=120
+  DEPLOY_REPO: mmzitarosa/guitartortona-api-deploy
+
+jobs:
+  version:
+    name: Calculate SNAPSHOT Version
+    runs-on: ubuntu-latest
+    outputs:
+      new_tag: ${{ steps.calc.outputs.tag }}
+      version: ${{ steps.calc.outputs.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calculate SNAPSHOT tag
+        id: calc
+        run: |
+          # Versione della prossima release: l'RC in corso se esiste, altrimenti il minor successivo alla produzione.
+          # I SNAPSHOT sono solo tag dell'immagine, non tag git (falserebbero il calcolo delle versioni RC/produzione).
+          LATEST_PROD=$(git tag -l "v*" | grep -v "\-rc" | sort -V | tail -n1)
+          LATEST_PROD=${LATEST_PROD:-v0.0.0}
+          LATEST_ALL=$(git tag -l "v*" | sed -E 's/-.*$//' | sort -V | tail -n1)
+          LATEST_ALL=${LATEST_ALL:-v0.0.0}
+          if [[ "$(printf '%s\n%s\n' "$LATEST_PROD" "$LATEST_ALL" | sort -V | tail -n1)" == "$LATEST_PROD" ]]; then
+            IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST_PROD#v}"
+            NEXT="v${MAJOR}.$((MINOR + 1)).0"
+          else
+            NEXT="$LATEST_ALL"
+          fi
+          VERSION="${NEXT}-SNAPSHOT"
+          TAG="${VERSION}-${GITHUB_SHA::7}"
+          echo "📦 SNAPSHOT: $VERSION (immagine: $TAG)"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+
+  build:
+    name: Test & Build Application
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'corretto'
+          cache: 'maven'
+
+      - name: Set Maven version
+        env:
+          NEW_VERSION: ${{ needs.version.outputs.version }}
+        run: ./mvnw versions:set -DnewVersion="$NEW_VERSION" -DgenerateBackupPoms=false
+
+      - name: Build and test
+        run: ./mvnw clean package --batch-mode --no-transfer-progress
+
+      - name: Publish test results
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        if: always()
+        with:
+          files: target/surefire-reports/*.xml
+
+      - name: Upload JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: application-jar
+          path: target/*.jar
+          retention-days: 7
+
+  docker:
+    name: Build & Push Docker Image
+    needs: [ version, build ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download JAR artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: application-jar
+          path: target/
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ needs.version.outputs.new_tag }}
+            type=raw,value=integration
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            VERSION=${{ needs.version.outputs.version }}
+            BUILD_DATE=${{ github.event.head_commit.timestamp }}
+            VCS_REF=${{ github.sha }}
+
+  update-deploy-repo:
+    name: Update Deployment Config
+    needs: [ version, docker ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout deployment repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.DEPLOY_REPO }}
+          token: ${{ secrets.DEPLOY_REPO_TOKEN }}
+          path: deploy-repo
+
+      - name: Update integration kustomization
+        env:
+          NEW_TAG: ${{ needs.version.outputs.new_tag }}
+        run: |
+          cd deploy-repo/overlays/integration
+          sed -i "s/newTag: .*/newTag: $NEW_TAG/" kustomization.yaml
+          grep -A 2 "images:" kustomization.yaml
+
+      - name: Commit and push changes
+        env:
+          NEW_TAG: ${{ needs.version.outputs.new_tag }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          SOURCE_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          cd deploy-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          if git diff --quiet overlays/integration/kustomization.yaml; then
+            echo "⚠️  No changes to commit"
+          else
+            git add overlays/integration/kustomization.yaml
+            git commit -m "chore: update integration to $NEW_TAG
+
+            Branch: $SOURCE_BRANCH
+            Source: $SOURCE_REPO
+            Commit: $SOURCE_SHA
+            Workflow: $RUN_ID"
+
+            # Altri workflow possono aver aggiornato il repo nel frattempo
+            for i in 1 2 3; do
+              git pull --rebase && git push && break
+              sleep 5
+            done
+            echo "✅ Integration aggiornata a $NEW_TAG"
+          fi
