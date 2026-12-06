@@ -114,6 +114,12 @@ class SecurityConfigTest {
 		mvc.perform(delete("/api/v1/payment/1").with(withRole(Roles.VIEWER))).andExpect(status().isForbidden());
 	}
 
+	@Test void userCanRemoveProductLinesButViewerCannot() throws Exception {
+		mvc.perform(delete("/api/v1/incomingInvoice/1/product/2").with(withRole(Roles.USER))).andExpect(status().isNoContent());
+		mvc.perform(delete("/api/v1/usedReceipt/1/product/2").with(withRole(Roles.USER))).andExpect(status().isNoContent());
+		mvc.perform(delete("/api/v1/incomingInvoice/1/product/2").with(withRole(Roles.VIEWER))).andExpect(status().isForbidden());
+	}
+
 	@Test void userCanArchiveInvoice() throws Exception {
 		mvc.perform(patch("/api/v1/incomingInvoice/1/archive").with(withRole(Roles.USER))).andExpect(status().isNoContent());
 		mvc.perform(patch("/api/v1/incomingInvoice/1/archive").with(withRole(Roles.VIEWER))).andExpect(status().isForbidden());

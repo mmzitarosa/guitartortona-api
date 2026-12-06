@@ -82,8 +82,9 @@ public class SecurityConfig {
 								"/api/v1/usedReceipt/**", "/api/v1/usedReceipts", "/api/v1/customers",
 								"/api/v1/ledger/**", "/api/v1/ledgerEntry/**", "/api/v1/payments/**", "/api/v1/payment/**").hasAnyRole(Roles.USER, Roles.ADMIN)
 						.requestMatchers(HttpMethod.GET, "/api/v1/**").hasAnyRole(Roles.VIEWER, Roles.USER, Roles.ADMIN)
-						// Le rate non pagate di una fattura le elimina anche l'operatore; la scadenza manuale solo l'admin (regola nel servizio)
-						.requestMatchers(HttpMethod.DELETE, "/api/v1/payment/*").hasAnyRole(Roles.USER, Roles.ADMIN)
+						// Righe prodotto di fatture e ricevute e rate: l'operatore elimina solo in bozza o se non pagate (regola nei servizi)
+						.requestMatchers(HttpMethod.DELETE, "/api/v1/payment/*", "/api/v1/incomingInvoice/*/product/*", "/api/v1/usedReceipt/*/product/*")
+						.hasAnyRole(Roles.USER, Roles.ADMIN)
 						.requestMatchers(HttpMethod.DELETE, "/api/v1/**").hasRole(Roles.ADMIN)
 						.requestMatchers(HttpMethod.POST, "/api/v1/**").hasAnyRole(Roles.USER, Roles.ADMIN)
 						.requestMatchers(HttpMethod.PUT, "/api/v1/**").hasAnyRole(Roles.USER, Roles.ADMIN)

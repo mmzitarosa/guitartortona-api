@@ -78,7 +78,7 @@ class PaymentServiceTest {
 		bank.setName("Banca");
 		bank = banks.save(bank);
 		bankService.loadBanks();
-		asAdmin(false);
+		asAdmin(true);
 	}
 
 	private void asAdmin(boolean admin) {
@@ -204,9 +204,35 @@ class PaymentServiceTest {
 		PaymentDTO paid = service.confirmPayment(rate(invoice, LocalDate.now(), 10.0).id(), confirmation(null));
 		InvoicePaymentInput change = new InvoicePaymentInput(LocalDate.now(), PaymentMethod.CASH, null, 20.0);
 
+		asAdmin(false);
 		assertThrows(ConflictException.class, () -> service.updateInvoicePayment(paid.id(), change));
 		asAdmin(true);
 		assertEquals(20.0, service.updateInvoicePayment(paid.id(), change).amount());
+	}
+
+	@Test void operatorManagesInstallmentsOnlyOfDraftInvoices() {
+		IncomingInvoiceEntity draft = invoice("D1", Status.DRAFT);
+		IncomingInvoiceEntity confirmed = invoice("D2", Status.COMPLETED);
+		PaymentDTO onConfirmed = rate(confirmed, LocalDate.now(), 10.0);
+
+		asAdmin(false);
+		PaymentDTO onDraft = rate(draft, LocalDate.now(), 10.0);
+		service.deletePayment(onDraft.id());
+		assertThrows(ConflictException.class, () -> rate(confirmed, LocalDate.now(), 10.0));
+		assertThrows(ConflictException.class, () -> service.deletePayment(onConfirmed.id()));
+		assertThrows(ConflictException.class, () -> service.updateInvoicePayment(onConfirmed.id(),
+				new InvoicePaymentInput(LocalDate.now(), PaymentMethod.CASH, null, 20.0)));
+		asAdmin(true);
+		service.deletePayment(onConfirmed.id());
+	}
+
+	@Test void operatorCannotDeleteAConfirmedManualDeadline() {
+		PaymentDTO paid = service.confirmPayment(manual(LocalDate.now()).id(), confirmation(null));
+
+		asAdmin(false);
+		assertThrows(ConflictException.class, () -> service.archivePayment(paid.id()));
+		asAdmin(true);
+		service.archivePayment(paid.id());
 	}
 
 	@Test void archivingAnInvoiceArchivesItsDeadlinesAndRestoreBringsThemBack() {

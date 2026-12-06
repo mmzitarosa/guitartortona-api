@@ -93,6 +93,7 @@ public class PaymentService {
 		if (invoice.isArchived())
 			throw new ConflictException("INVOICE_ARCHIVED", "Archived invoice cannot have new payments: " + invoiceId);
 
+		ensureInvoiceInstallmentsEditable(invoice);
 		PaymentEntity payment = new PaymentEntity();
 		payment.setInvoice(invoice);
 		ensureWithinInvoiceTotal(invoice, null, input.amount());
@@ -107,6 +108,7 @@ public class PaymentService {
 		PaymentEntity payment = getEditablePayment(id);
 		if (payment.isManual())
 			throw new ConflictException("PAYMENT_NOT_INVOICE", "Payment is not an invoice installment: " + id);
+		ensureInvoiceInstallmentsEditable(payment.getInvoice());
 		ensureWithinInvoiceTotal(payment.getInvoice(), payment.getId(), input.amount());
 
 		fill(payment, input.dueDate(), input.paymentMethod(), input.bankId(), input.amount());
@@ -197,6 +199,8 @@ public class PaymentService {
 				throw new ConflictException("PAYMENT_NOT_ARCHIVED", "Only archived manual deadlines can be permanently deleted: " + id);
 		} else if (payment.isPaid() || payment.isArchived()) {
 			throw new ConflictException("PAYMENT_NOT_DELETABLE", "Only unpaid installments of active invoices can be deleted: " + id);
+		} else {
+			ensureInvoiceInstallmentsEditable(payment.getInvoice());
 		}
 		repository.delete(payment);
 	}
@@ -208,6 +212,8 @@ public class PaymentService {
 		PaymentEntity payment = getPayment(id);
 		if (!payment.isManual())
 			throw new ConflictException("PAYMENT_NOT_MANUAL", "Installments follow their invoice: " + id);
+		if (payment.isPaid() && !currentUser.isAdmin())
+			throw new ConflictException("PAYMENT_NOT_EDITABLE", "Confirmed payments can be deleted only by admins: " + id);
 		payment.setArchived(true);
 		repository.save(payment);
 	}
@@ -228,6 +234,12 @@ public class PaymentService {
 	 */
 	protected void followInvoice(long invoiceId, boolean archived) {
 		repository.findAllByInvoiceIdOrderByDueDateAscIdAsc(invoiceId).forEach(payment -> payment.setArchived(archived));
+	}
+
+	/** Le rate di una fattura confermata le gestisce solo l'admin; l'operatore solo finché è in bozza */
+	private void ensureInvoiceInstallmentsEditable(IncomingInvoiceEntity invoice) {
+		if (!invoice.isDraft() && !currentUser.isAdmin())
+			throw new ConflictException("INVOICE_NOT_DRAFT", "Installments of a confirmed invoice can be changed only by admins: " + invoice.getId());
 	}
 
 	/** Le rate di una fattura non possono superarne il totale */
