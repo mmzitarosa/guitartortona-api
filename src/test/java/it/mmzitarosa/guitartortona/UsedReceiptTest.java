@@ -59,7 +59,7 @@ import static org.mockito.Mockito.when;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({UsedReceiptService.class, UsedReceiptLedgerService.class, PurchaseItemService.class, CustomerService.class, LedgerService.class, BankService.class,
-		ProductService.class, ProductTimelineService.class, CategoryService.class, BrandService.class, IncomingInvoiceService.class, SupplierService.class})
+		ProductService.class, ProductTimelineService.class, CategoryService.class, BrandService.class, IncomingInvoiceService.class, SupplierService.class, PaymentService.class})
 class UsedReceiptTest {
 
 	static final MariaDBContainer<?> MARIADB = new MariaDBContainer<>("mariadb:11").withInitScript("db/migration/init.sql");

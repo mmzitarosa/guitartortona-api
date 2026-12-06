@@ -1,12 +1,13 @@
 package it.mmzitarosa.guitartortona.entity;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
+import lombok.ToString.Exclude;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity @Table(name = "incoming_invoice")
 @Data @ToString(callSuper = true)
@@ -17,5 +18,5 @@ public class IncomingInvoiceEntity extends PurchaseEntity {
 
 	@ManyToOne @JoinColumn(name = "supplier_id") private SupplierEntity supplier;
 
-	//TODO: Aggiungere scadenze
+	@Exclude @OneToMany(mappedBy = "invoice") @OrderBy("dueDate ASC, id ASC") private List<PaymentEntity> payments = new ArrayList<>();
 }

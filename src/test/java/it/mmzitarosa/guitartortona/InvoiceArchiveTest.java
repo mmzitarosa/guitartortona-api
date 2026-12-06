@@ -19,6 +19,9 @@ import it.mmzitarosa.guitartortona.security.CurrentUser;
 import it.mmzitarosa.guitartortona.service.BrandService;
 import it.mmzitarosa.guitartortona.service.CategoryService;
 import it.mmzitarosa.guitartortona.service.IncomingInvoiceService;
+import it.mmzitarosa.guitartortona.service.PaymentService;
+import it.mmzitarosa.guitartortona.service.LedgerService;
+import it.mmzitarosa.guitartortona.service.BankService;
 import it.mmzitarosa.guitartortona.service.ProductService;
 import it.mmzitarosa.guitartortona.service.SupplierService;
 import it.mmzitarosa.guitartortona.specification.ProductVisibilitySpecification;
@@ -49,7 +52,8 @@ import static org.mockito.Mockito.when;
 		"spring.jpa.hibernate.ddl-auto=none"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({IncomingInvoiceService.class, SupplierService.class, ProductService.class, CategoryService.class, BrandService.class})
+@Import({IncomingInvoiceService.class, SupplierService.class, ProductService.class, CategoryService.class, BrandService.class,
+		PaymentService.class, LedgerService.class, BankService.class})
 class InvoiceArchiveTest {
 
 	static final MariaDBContainer<?> MARIADB = new MariaDBContainer<>("mariadb:11").withInitScript("db/migration/init.sql");

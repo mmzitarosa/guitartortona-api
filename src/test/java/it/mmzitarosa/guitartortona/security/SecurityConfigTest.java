@@ -3,10 +3,12 @@ package it.mmzitarosa.guitartortona.security;
 import it.mmzitarosa.guitartortona.controller.CustomerController;
 import it.mmzitarosa.guitartortona.controller.IncomingInvoiceController;
 import it.mmzitarosa.guitartortona.controller.LedgerController;
+import it.mmzitarosa.guitartortona.controller.PaymentController;
 import it.mmzitarosa.guitartortona.controller.UsedReceiptController;
 import it.mmzitarosa.guitartortona.service.CustomerService;
 import it.mmzitarosa.guitartortona.service.UsedReceiptService;
 import it.mmzitarosa.guitartortona.service.IncomingInvoiceService;
+import it.mmzitarosa.guitartortona.service.PaymentService;
 import it.mmzitarosa.guitartortona.service.PurchaseItemService;
 import it.mmzitarosa.guitartortona.service.LedgerService;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,13 +43,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityConfigTest {
 
 	@Configuration @EnableWebMvc @EnableSpringDataWebSupport
-	@org.springframework.context.annotation.Import({SecurityConfig.class, LedgerController.class, IncomingInvoiceController.class, UsedReceiptController.class, CustomerController.class})
+	@org.springframework.context.annotation.Import({SecurityConfig.class, LedgerController.class, IncomingInvoiceController.class, UsedReceiptController.class, CustomerController.class, PaymentController.class})
 	static class TestConfig {
 		@Bean UsedReceiptService usedReceiptService() { return Mockito.mock(UsedReceiptService.class); }
 		@Bean CustomerService customerService() { return Mockito.mock(CustomerService.class); }
 		@Bean LedgerService ledgerService() { return Mockito.mock(LedgerService.class); }
 		@Bean PurchaseItemService purchaseItemService() { return Mockito.mock(PurchaseItemService.class); }
 		@Bean IncomingInvoiceService incomingInvoiceService() { return Mockito.mock(IncomingInvoiceService.class); }
+		@Bean PaymentService paymentService() { return Mockito.mock(PaymentService.class); }
 		@Bean JwtDecoder jwtDecoder() { return Mockito.mock(JwtDecoder.class); }
 	}
 
@@ -89,6 +92,26 @@ class SecurityConfigTest {
 		mvc.perform(patch("/api/v1/incomingInvoice/1/restore").with(withRole(Roles.USER))).andExpect(status().isForbidden());
 		mvc.perform(get("/api/v1/archive/incomingInvoices").with(withRole(Roles.ADMIN))).andExpect(status().isOk());
 		mvc.perform(patch("/api/v1/incomingInvoice/1/restore").with(withRole(Roles.ADMIN))).andExpect(status().is2xxSuccessful());
+	}
+
+	@Test void viewerCannotAccessPayments() throws Exception {
+		mvc.perform(get("/api/v1/payments").with(withRole(Roles.VIEWER))).andExpect(status().isForbidden());
+		mvc.perform(get("/api/v1/payments/summary").with(withRole(Roles.VIEWER))).andExpect(status().isForbidden());
+		mvc.perform(patch("/api/v1/payment/1/confirm").with(withRole(Roles.VIEWER))).andExpect(status().isForbidden());
+		mvc.perform(get("/api/v1/payments").with(withRole(Roles.USER))).andExpect(status().isOk());
+	}
+
+	@Test void unconfirmAndRestorePaymentsAreAdminOnly() throws Exception {
+		mvc.perform(patch("/api/v1/payment/1/unconfirm").with(withRole(Roles.USER))).andExpect(status().isForbidden());
+		mvc.perform(patch("/api/v1/payment/1/restore").with(withRole(Roles.USER))).andExpect(status().isForbidden());
+		mvc.perform(get("/api/v1/archive/payments").with(withRole(Roles.USER))).andExpect(status().isForbidden());
+		mvc.perform(patch("/api/v1/payment/1/unconfirm").with(withRole(Roles.ADMIN))).andExpect(status().is2xxSuccessful());
+		mvc.perform(get("/api/v1/archive/payments").with(withRole(Roles.ADMIN))).andExpect(status().isOk());
+	}
+
+	@Test void userCanDeleteInstallments() throws Exception {
+		mvc.perform(delete("/api/v1/payment/1").with(withRole(Roles.USER))).andExpect(status().isNoContent());
+		mvc.perform(delete("/api/v1/payment/1").with(withRole(Roles.VIEWER))).andExpect(status().isForbidden());
 	}
 
 	@Test void userCanArchiveInvoice() throws Exception {

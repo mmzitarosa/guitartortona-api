@@ -30,6 +30,7 @@ public class IncomingInvoiceService {
 	private final IncomingInvoiceRepository repository;
 	private final SupplierService supplierService;
 	private final ProductService productService;
+	private final PaymentService paymentService;
 	private final it.mmzitarosa.guitartortona.security.CurrentUser currentUser;
 
 	/**
@@ -144,6 +145,7 @@ public class IncomingInvoiceService {
 
 		incomingInvoice.setArchived(true);
 		repository.save(incomingInvoice);
+		paymentService.followInvoice(id, true);
 	}
 
 	/**
@@ -155,6 +157,7 @@ public class IncomingInvoiceService {
 		if (incomingInvoice.isArchived()) {
 			incomingInvoice.setArchived(false);
 			repository.save(incomingInvoice);
+			paymentService.followInvoice(id, false);
 		}
 
 		return getIncomingInvoiceDetail(id);

@@ -21,6 +21,7 @@ import java.util.Optional;
 
 import static it.mmzitarosa.guitartortona.utils.Constant.MovementType;
 import static it.mmzitarosa.guitartortona.utils.Constant.PaymentMethod;
+import static it.mmzitarosa.guitartortona.utils.Constant.PaymentType;
 import static it.mmzitarosa.guitartortona.utils.Constant.Status;
 
 @RequiredArgsConstructor
@@ -78,6 +79,32 @@ public class LedgerService {
 		ledgerEntry.setUsedReceiptId(usedReceiptId);
 		ledgerEntry.setStatus(Status.PENDING);
 		repository.save(ledgerEntry);
+	}
+
+	/**
+	 * Helper: riga di uscita generata dalla conferma di un pagamento
+	 */
+	protected LedgerEntryEntity createPaymentEntry(LocalDate date, String description, String reason, PaymentMethod paymentMethod, BankEntity bank,
+												   PaymentType paymentType, Double amount, String notes, Status status) {
+		LedgerEntryEntity ledgerEntry = new LedgerEntryEntity();
+		ledgerEntry.setDate(date);
+		ledgerEntry.setDescription(description);
+		ledgerEntry.setReason(reason);
+		ledgerEntry.setPaymentMethod(paymentMethod);
+		ledgerEntry.setBank(bank);
+		ledgerEntry.setPaymentType(paymentType);
+		ledgerEntry.setMovementType(MovementType.EXPENSE);
+		ledgerEntry.setAmount(amount);
+		ledgerEntry.setNotes(notes);
+		ledgerEntry.setStatus(status);
+		return repository.save(ledgerEntry);
+	}
+
+	/**
+	 * Helper: eliminazione fisica della riga generata da un pagamento annullato
+	 */
+	protected void deleteGeneratedEntry(LedgerEntryEntity ledgerEntry) {
+		repository.delete(ledgerEntry);
 	}
 
 	/**

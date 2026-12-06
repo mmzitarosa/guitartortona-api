@@ -15,6 +15,9 @@ public class Constant {
 
 	public enum Status {DRAFT, PENDING, COMPLETED}
 
+	/** Stato di una scadenza, calcolato dalla data: da pagare, in scadenza (entro 7 giorni), scaduta o pagata */
+	public enum PaymentStatus {TO_PAY, DUE_SOON, OVERDUE, PAID}
+
 	@AllArgsConstructor @Getter
 	public enum ProductCondition {NEW(CodeType.NEW_PRODUCT), USED(CodeType.USED_PRODUCT); private final CodeType codeType; }
 

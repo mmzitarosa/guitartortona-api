@@ -1,6 +1,7 @@
 package it.mmzitarosa.guitartortona.dto.purchase.incominginvoice;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import it.mmzitarosa.guitartortona.dto.payment.PaymentDTO;
 import it.mmzitarosa.guitartortona.dto.purchase.ProductPurchaseItemDTO;
 import it.mmzitarosa.guitartortona.dto.supplier.SupplierDTO;
 import it.mmzitarosa.guitartortona.entity.IncomingInvoiceEntity;
@@ -18,7 +19,8 @@ public record IncomingInvoiceDetailDTO(
 		String notes,
 		Status status,
 		boolean archived,
-		List<ProductPurchaseItemDTO> items
+		List<ProductPurchaseItemDTO> items,
+		List<PaymentDTO> payments
 ) {
 	public static IncomingInvoiceDetailDTO of(IncomingInvoiceEntity entity) {
 		return new IncomingInvoiceDetailDTO(
@@ -32,6 +34,9 @@ public record IncomingInvoiceDetailDTO(
 				entity.isArchived(),
 				entity.getItems().stream()
 						.map(ProductPurchaseItemDTO::of)
+						.toList(),
+				entity.getPayments().stream()
+						.map(payment -> PaymentDTO.of(payment, LocalDate.now()))
 						.toList());
 	}
 }

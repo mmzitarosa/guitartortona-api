@@ -70,8 +70,9 @@ public class SecurityConfig {
 						// Il registro di audit si consulta solo da admin
 						.requestMatchers(HttpMethod.GET, "/api/v1/audit/**").hasRole(Roles.ADMIN)
 						// Gli elementi archiviati (eliminati) e il loro ripristino sono riservati agli admin
-						.requestMatchers(HttpMethod.GET, "/api/v1/archive/incomingInvoices", "/api/v1/archive/usedReceipts", "/api/v1/archive/ledger").hasRole(Roles.ADMIN)
-						.requestMatchers(HttpMethod.PATCH, "/api/v1/incomingInvoice/*/restore", "/api/v1/usedReceipt/*/restore", "/api/v1/ledgerEntry/*/restore").hasRole(Roles.ADMIN)
+						.requestMatchers(HttpMethod.GET, "/api/v1/archive/incomingInvoices", "/api/v1/archive/usedReceipts", "/api/v1/archive/ledger", "/api/v1/archive/payments").hasRole(Roles.ADMIN)
+						.requestMatchers(HttpMethod.PATCH, "/api/v1/incomingInvoice/*/restore", "/api/v1/usedReceipt/*/restore", "/api/v1/ledgerEntry/*/restore",
+								"/api/v1/payment/*/restore", "/api/v1/payment/*/unconfirm").hasRole(Roles.ADMIN)
 						// L'anagrafica clienti (dati personali) si gestisce solo da admin; la scelta di un cliente nella ricevuta usa GET /customers
 						.requestMatchers("/api/v1/customer/**", "/api/v1/archive/customers").hasRole(Roles.ADMIN)
 						// La scelta sul brogliaccio dopo la modifica di una ricevuta registrata spetta all'admin
@@ -79,8 +80,10 @@ public class SecurityConfig {
 						// Fatture, ricevute dell'usato, anagrafica clienti e brogliaccio contengono costi o dati personali: vietati ai viewer
 						.requestMatchers(HttpMethod.GET, "/api/v1/incomingInvoice/**", "/api/v1/incomingInvoices", "/api/v1/archive/**",
 								"/api/v1/usedReceipt/**", "/api/v1/usedReceipts", "/api/v1/customers",
-								"/api/v1/ledger/**", "/api/v1/ledgerEntry/**").hasAnyRole(Roles.USER, Roles.ADMIN)
+								"/api/v1/ledger/**", "/api/v1/ledgerEntry/**", "/api/v1/payments/**", "/api/v1/payment/**").hasAnyRole(Roles.USER, Roles.ADMIN)
 						.requestMatchers(HttpMethod.GET, "/api/v1/**").hasAnyRole(Roles.VIEWER, Roles.USER, Roles.ADMIN)
+						// Le rate non pagate di una fattura le elimina anche l'operatore; la scadenza manuale solo l'admin (regola nel servizio)
+						.requestMatchers(HttpMethod.DELETE, "/api/v1/payment/*").hasAnyRole(Roles.USER, Roles.ADMIN)
 						.requestMatchers(HttpMethod.DELETE, "/api/v1/**").hasRole(Roles.ADMIN)
 						.requestMatchers(HttpMethod.POST, "/api/v1/**").hasAnyRole(Roles.USER, Roles.ADMIN)
 						.requestMatchers(HttpMethod.PUT, "/api/v1/**").hasAnyRole(Roles.USER, Roles.ADMIN)

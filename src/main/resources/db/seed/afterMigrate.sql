@@ -108,6 +108,20 @@ INSERT INTO `ledger` (`date`, `invoice_number`, `invoice_date`, `description`, `
   (@rdate, NULL, NULL, 'Pagato materiale usato', 'Rossi Mario', '1/26', NULL, 1, 1, NULL, 230.00, NULL, @now, @now, @now, NULL, 2, false, 4),
   (@rdate, NULL, NULL, 'Pagato materiale usato', 'Rossi Mario', '2/26', NULL, 1, 1, NULL, 30.00, NULL, @now, @now, @now, NULL, 2, false, 7);
 
+-- SCADENZIARIO: rate della fattura completata (pagata, scaduta, futura), rate di una bozza e scadenze manuali
+INSERT INTO `payment` (`invoice_id`, `due_date`, `payment_date`, `payment_method`, `bank_id`, `amount`, `description`, `reason`,
+                       `payment_type`, `notes`, `archived`, `archived_date`, `created_date`, `updated_date`) VALUES
+  (1, DATE_SUB(@today, INTERVAL 12 DAY), DATE_SUB(@today, INTERVAL 12 DAY), 0, 1, 1359.84, NULL, NULL, NULL, NULL, false, NULL, @now, @now),
+  (1, DATE_SUB(@today, INTERVAL 3 DAY), NULL, 0, 1, 1359.83, NULL, NULL, NULL, NULL, false, NULL, @now, @now),
+  (1, DATE_ADD(@today, INTERVAL 27 DAY), NULL, 0, 2, 1359.83, NULL, NULL, NULL, NULL, false, NULL, @now, @now),
+  (2, DATE_ADD(@today, INTERVAL 25 DAY), NULL, 1, NULL, 144.50, NULL, NULL, NULL, NULL, false, NULL, @now, @now),
+  (2, DATE_ADD(@today, INTERVAL 55 DAY), NULL, 1, NULL, 144.50, NULL, NULL, NULL, NULL, false, NULL, @now, @now),
+  (NULL, DATE_SUB(@today, INTERVAL 5 DAY), NULL, 0, 2, 350.00, 'Rata finanziamento', 'Finanziaria', 1, 'Scaduta', false, NULL, @now, @now),
+  (NULL, DATE_ADD(@today, INTERVAL 3 DAY), NULL, 0, 1, 900.00, 'Affitto negozio', 'Locazione', 0, 'In scadenza', false, NULL, @now, @now),
+  (NULL, DATE_ADD(@today, INTERVAL 15 DAY), NULL, 1, NULL, 120.00, 'Assicurazione', 'Generali', 1, NULL, false, NULL, @now, @now),
+  (NULL, DATE_SUB(@today, INTERVAL 8 DAY), DATE_SUB(@today, INTERVAL 8 DAY), 0, 1, 75.00, 'Bolletta luce', 'Energia', 1, NULL, false, NULL, @now, @now),
+  (NULL, DATE_SUB(@today, INTERVAL 30 DAY), NULL, 1, NULL, 60.00, 'Scadenza inserita per errore', NULL, 1, NULL, true, @now, @now, @now);
+
 -- AUDIT
 INSERT INTO `audit_log` (`created_date`, `username`, `entity_type`, `entity_id`, `product_id`, `operation`, `field`, `old_value`, `new_value`) VALUES
   (@now, 'seed', 'Product', 1, 1, 'CREATE', NULL, NULL, NULL),
