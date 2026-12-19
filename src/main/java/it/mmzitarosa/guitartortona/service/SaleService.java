@@ -8,6 +8,7 @@ import it.mmzitarosa.guitartortona.dto.sale.SaleInput;
 import it.mmzitarosa.guitartortona.entity.ProductEntity;
 import it.mmzitarosa.guitartortona.entity.SaleEntity;
 import it.mmzitarosa.guitartortona.repository.SaleRepository;
+import it.mmzitarosa.guitartortona.utils.Constant.ProductCondition;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -46,6 +47,7 @@ public class SaleService {
 		sale.setReceiptNumber(input.receiptNumber());
 		sale.setNotes(input.notes());
 		repository.save(sale);
+		alignUsedProductPrice(product, input.salePrice());
 
 		entityManager.flush();
 		entityManager.clear();
@@ -81,7 +83,16 @@ public class SaleService {
 			sale.setSalePrice(item.salePrice());
 			sale.setNotes(item.notes());
 			repository.save(sale);
+			alignUsedProductPrice(products.get(item.productId()), item.salePrice());
 		});
+	}
+
+	/**
+	 * Helper: un prodotto usato prende il prezzo dell'ultima vendita (entrambi IVA inclusa); per il nuovo decide l'utente dall'interfaccia.
+	 */
+	private void alignUsedProductPrice(ProductEntity product, Double salePrice) {
+		if (product.getCondition() == ProductCondition.USED && salePrice != null)
+			product.setPrice(salePrice);
 	}
 
 }
