@@ -73,15 +73,13 @@ public class ProductTimelineService {
 
 		entries.addAll(productEntries(audit, full, admin));
 
-		Map<List<Object>, Entry> sales = new LinkedHashMap<>();
 		int sold = 0;
 		for (SaleEntity sale : saleRepository.findByProductId(productId)) {
 			sold += sale.getQuantity() == null ? 0 : sale.getQuantity();
 			Double price = full ? sale.getSalePrice() : null;
-			sales.merge(Arrays.asList(sale.getDate(), price), Entry.builder().type(SALE).date(sale.getDate()).quantity(sale.getQuantity())
-					.price(price).vat(full ? sale.getVat() : null).notes(sale.getNotes()).build(), this::mergeSales);
+			entries.add(Entry.builder().type(SALE).date(sale.getDate()).at(sale.getCreatedDate()).quantity(sale.getQuantity())
+					.price(price).vat(full ? sale.getVat() : null).notes(sale.getNotes()).build());
 		}
-		entries.addAll(sales.values());
 
 		stockAdjustmentRepository.findByProductId(productId).forEach(a -> {
 			String users = users(audit.stream().filter(l -> "StockAdjustment".equals(l.getEntityType()) && a.getId().equals(l.getEntityId())).toList(), admin);
@@ -92,22 +90,35 @@ public class ProductTimelineService {
 		entries.sort(Comparator.comparing(Entry::date, Comparator.nullsLast(Comparator.reverseOrder()))
 				.thenComparingInt(e -> rank(e.type()))
 				.thenComparing(Entry::at, Comparator.nullsLast(Comparator.reverseOrder())));
-		return new ProductTimelineDTO(purchased, sold, entries);
+		return new ProductTimelineDTO(purchased, sold, groupConsecutiveSales(entries));
 	}
 
-	/** A parità di giorno: vendite, modifiche, acquisti, creazione del prodotto. */
+	/** A parità di giorno: prima gli eventi con orario (vendite, modifiche, rettifiche, dal più recente), poi acquisti e creazione del prodotto. */
 	private int rank(String type) {
 		return switch (type) {
-			case SALE, STOCK_ADJUSTMENT -> 0;
-			case PRODUCT_CHANGE, PURCHASE_CHANGE -> 1;
-			case PURCHASE -> 2;
-			default -> 3;
+			case SALE, STOCK_ADJUSTMENT, PRODUCT_CHANGE, PURCHASE_CHANGE -> 0;
+			case PURCHASE -> 1;
+			default -> 2;
 		};
+	}
+
+	/** Vendite dello stesso giorno e prezzo si raggruppano solo se sono consecutive: altre voci nel mezzo le separano. */
+	private List<Entry> groupConsecutiveSales(List<Entry> sorted) {
+		List<Entry> grouped = new ArrayList<>();
+		for (Entry entry : sorted) {
+			Entry last = grouped.isEmpty() ? null : grouped.get(grouped.size() - 1);
+			boolean sameSale = last != null && SALE.equals(last.type()) && SALE.equals(entry.type())
+					&& Objects.equals(last.date(), entry.date()) && Objects.equals(last.price(), entry.price());
+			if (sameSale) grouped.set(grouped.size() - 1, mergeSales(last, entry));
+			else grouped.add(entry);
+		}
+		return grouped;
 	}
 
 	private Entry mergeSales(Entry a, Entry b) {
 		String notes = Stream.of(a.notes(), b.notes()).filter(n -> n != null && !n.isBlank()).collect(Collectors.joining("\n"));
-		return Entry.builder().type(SALE).date(a.date()).quantity(a.quantity() + b.quantity()).price(a.price()).vat(a.vat())
+		LocalDateTime at = a.at() == null || (b.at() != null && b.at().isAfter(a.at())) ? b.at() : a.at();
+		return Entry.builder().type(SALE).date(a.date()).at(at).quantity(a.quantity() + b.quantity()).price(a.price()).vat(a.vat())
 				.notes(notes.isEmpty() ? null : notes).build();
 	}
 
