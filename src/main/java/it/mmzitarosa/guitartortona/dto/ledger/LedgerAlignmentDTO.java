@@ -13,6 +13,11 @@ public record LedgerAlignmentDTO(Long ledgerEntryId, Action action, Values curre
 	/** UPDATE: la riga va aggiornata ai valori proposti. ARCHIVE: la ricevuta è eliminata, la riga va eliminata (proposed nullo). */
 	public enum Action { UPDATE, ARCHIVE }
 
-	public record Values(@JsonFormat(pattern = "dd/MM/yyyy") LocalDate date, String reason, Double amount) {}
+	/** {@code paymentMethod} e {@code bank} (nome) valgono solo per i pagamenti: nulli per le ricevute dell'usato */
+	public record Values(@JsonFormat(pattern = "dd/MM/yyyy") LocalDate date, String reason, Double amount, String paymentMethod, String bank) {
+		public Values(LocalDate date, String reason, Double amount) {
+			this(date, reason, amount, null, null);
+		}
+	}
 
 }

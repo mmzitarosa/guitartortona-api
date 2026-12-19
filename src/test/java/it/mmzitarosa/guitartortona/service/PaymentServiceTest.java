@@ -43,7 +43,7 @@ import static org.mockito.Mockito.when;
 		"spring.jpa.hibernate.ddl-auto=none"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({PaymentService.class, LedgerService.class, BankService.class})
+@Import({PaymentService.class, PaymentLedgerService.class, LedgerService.class, BankService.class})
 class PaymentServiceTest {
 
 	static final MariaDBContainer<?> MARIADB = new MariaDBContainer<>("mariadb:11").withInitScript("db/migration/init.sql");
@@ -83,6 +83,7 @@ class PaymentServiceTest {
 
 	private void asAdmin(boolean admin) {
 		when(currentUser.isAdmin()).thenReturn(admin);
+		when(currentUser.username()).thenReturn("tester");
 	}
 
 	private IncomingInvoiceEntity invoice(String number, Status status) {
@@ -233,6 +234,37 @@ class PaymentServiceTest {
 		assertThrows(ConflictException.class, () -> service.archivePayment(paid.id()));
 		asAdmin(true);
 		service.archivePayment(paid.id());
+	}
+
+	@Test void editingAConfirmedPaymentProposesToAlignTheLedgerEntry() {
+		IncomingInvoiceEntity invoice = invoice("L1", Status.COMPLETED);
+		PaymentDTO paid = service.confirmPayment(rate(invoice, LocalDate.now(), 10.0).id(), confirmation(null));
+		assertNull(paid.ledgerAlignment());
+
+		service.updateInvoicePayment(paid.id(), new InvoicePaymentInput(LocalDate.now(), PaymentMethod.CASH, null, 20.0));
+		var alignment = service.getPaymentDetail(paid.id()).ledgerAlignment();
+		assertEquals(paid.ledgerEntryId(), alignment.ledgerEntryId());
+		assertEquals(10.0, alignment.current().amount());
+		assertEquals(20.0, alignment.proposed().amount());
+		assertEquals("CASH", alignment.proposed().paymentMethod());
+
+		asAdmin(false);
+		assertNull(service.getPaymentDetail(paid.id()).ledgerAlignment());
+		asAdmin(true);
+
+		assertNull(service.alignLedger(paid.id()).ledgerAlignment());
+		assertEquals(20.0, ledger.findById(paid.ledgerEntryId()).orElseThrow().getAmount());
+	}
+
+	@Test void ignoringTheAlignmentKeepsTheLedgerEntryAndIsNotProposedAgain() {
+		IncomingInvoiceEntity invoice = invoice("L2", Status.COMPLETED);
+		PaymentDTO paid = service.confirmPayment(rate(invoice, LocalDate.now(), 10.0).id(), confirmation(null));
+		service.updateInvoicePayment(paid.id(), new InvoicePaymentInput(LocalDate.now(), PaymentMethod.BANK, bank.getId(), 20.0));
+
+		assertNull(service.ignoreLedger(paid.id()).ledgerAlignment());
+		assertEquals(10.0, ledger.findById(paid.ledgerEntryId()).orElseThrow().getAmount());
+		assertNull(service.getPaymentDetail(paid.id()).ledgerAlignment());
+		assertThrows(ConflictException.class, () -> service.alignLedger(paid.id()));
 	}
 
 	@Test void archivingAnInvoiceArchivesItsDeadlinesAndRestoreBringsThemBack() {

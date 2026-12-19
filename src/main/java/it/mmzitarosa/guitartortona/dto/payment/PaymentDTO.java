@@ -2,6 +2,7 @@ package it.mmzitarosa.guitartortona.dto.payment;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import it.mmzitarosa.guitartortona.dto.bank.BankDTO;
+import it.mmzitarosa.guitartortona.dto.ledger.LedgerAlignmentDTO;
 import it.mmzitarosa.guitartortona.entity.PaymentEntity;
 import it.mmzitarosa.guitartortona.utils.Constant;
 import it.mmzitarosa.guitartortona.utils.Constant.PaymentMethod;
@@ -33,7 +34,11 @@ public record PaymentDTO(
 		PaymentStatus status,
 		boolean archived,
 		/** Riga di brogliaccio generata dalla conferma, se ancora esistente */
-		Long ledgerEntryId
+		Long ledgerEntryId,
+		/** La riga di brogliaccio collegata è stata eliminata */
+		boolean ledgerArchived,
+		/** Differenza tra pagamento e riga collegata (solo admin, solo nel dettaglio) */
+		LedgerAlignmentDTO ledgerAlignment
 ) {
 	public static PaymentDTO of(PaymentEntity entity, LocalDate today) {
 		return new PaymentDTO(
@@ -54,7 +59,14 @@ public record PaymentDTO(
 				entity.getNotes(),
 				entity.statusOn(today),
 				entity.isArchived(),
-				entity.getLedgerEntry() == null ? null : entity.getLedgerEntry().getId());
+				entity.getLedgerEntry() == null ? null : entity.getLedgerEntry().getId(),
+				entity.getLedgerEntry() != null && entity.getLedgerEntry().isArchived(),
+				null);
+	}
+
+	public PaymentDTO withLedgerAlignment(LedgerAlignmentDTO alignment) {
+		return new PaymentDTO(id, invoiceId, description, supplier, invoiceNumber, invoiceDate, invoiceStatus, dueDate, paymentDate, paymentMethod, bank, amount,
+				reason, paymentType, notes, status, archived, ledgerEntryId, ledgerArchived, alignment);
 	}
 
 	public static String description(PaymentEntity entity) {

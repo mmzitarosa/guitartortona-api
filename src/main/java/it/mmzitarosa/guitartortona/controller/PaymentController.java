@@ -77,6 +77,16 @@ public class PaymentController {
 		return ResponseEntity.noContent().build();
 	}
 
+	@PatchMapping("/payment/{id}/ledger/align")
+	public ResponseEntity<PaymentDTO> alignLedger(@PathVariable long id) {
+		return ResponseEntity.ok(service.alignLedger(id));
+	}
+
+	@PatchMapping("/payment/{id}/ledger/ignore")
+	public ResponseEntity<PaymentDTO> ignoreLedger(@PathVariable long id) {
+		return ResponseEntity.ok(service.ignoreLedger(id));
+	}
+
 	@PatchMapping("/payment/{id}/restore")
 	public ResponseEntity<PaymentDTO> restorePayment(@PathVariable long id) {
 		return ResponseEntity.ok(service.restorePayment(id));

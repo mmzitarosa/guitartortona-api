@@ -9,6 +9,7 @@ import it.mmzitarosa.guitartortona.dto.ledger.LedgerEntryLightDTO;
 import it.mmzitarosa.guitartortona.entity.BankEntity;
 import it.mmzitarosa.guitartortona.entity.LedgerEntryEntity;
 import it.mmzitarosa.guitartortona.repository.LedgerRepository;
+import it.mmzitarosa.guitartortona.repository.PaymentRepository;
 import it.mmzitarosa.guitartortona.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
@@ -30,6 +31,7 @@ public class LedgerService {
 
 	/* == CONSTANTS == */
 	private final LedgerRepository repository;
+	private final PaymentRepository paymentRepository;
 	private final BankService bankService;
 	private final CurrentUser currentUser;
 
@@ -125,8 +127,21 @@ public class LedgerService {
 		repository.save(ledgerEntry);
 	}
 
+	/**
+	 * Helper: porta la riga ai valori del pagamento da cui nasce
+	 */
+	protected void alignPaymentEntry(LedgerEntryEntity ledgerEntry, LocalDate date, PaymentMethod paymentMethod, BankEntity bank, Double amount) {
+		ledgerEntry.setDate(date);
+		ledgerEntry.setPaymentMethod(paymentMethod);
+		ledgerEntry.setBank(bank);
+		ledgerEntry.setAmount(amount);
+		repository.save(ledgerEntry);
+	}
+
 	public LedgerEntryDTO readLedgerEntry(long id) {
-		return LedgerEntryDTO.of(getLedgerEntry(id));
+		LedgerEntryDTO dto = LedgerEntryDTO.of(getLedgerEntry(id));
+		paymentRepository.findByLedgerEntryId(id).ifPresent(payment -> dto.setPaymentId(payment.getId()));
+		return dto;
 	}
 
 	/** Le righe archiviate sono visibili solo agli admin; lo stato è un filtro facoltativo */

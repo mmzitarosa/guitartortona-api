@@ -38,6 +38,7 @@ public class PaymentService {
 	private final IncomingInvoiceRepository invoiceRepository;
 	private final LedgerService ledgerService;
 	private final BankService bankService;
+	private final PaymentLedgerService ledgerAlignment;
 	private final CurrentUser currentUser;
 
 	/**
@@ -219,6 +220,24 @@ public class PaymentService {
 	}
 
 	/**
+	 * PATCH /payment/{id}/ledger/align (solo admin): la riga di brogliaccio prende i valori del pagamento
+	 */
+	public PaymentDTO alignLedger(long id) {
+		PaymentEntity payment = getPayment(id);
+		ledgerAlignment.align(payment);
+		return toDTO(payment);
+	}
+
+	/**
+	 * PATCH /payment/{id}/ledger/ignore (solo admin): la riga di brogliaccio resta com'è
+	 */
+	public PaymentDTO ignoreLedger(long id) {
+		PaymentEntity payment = getPayment(id);
+		ledgerAlignment.ignore(payment);
+		return toDTO(payment);
+	}
+
+	/**
 	 * PATCH /payment/{id}/restore (solo admin)
 	 */
 	public PaymentDTO restorePayment(long id) {
@@ -299,7 +318,7 @@ public class PaymentService {
 	}
 
 	private PaymentDTO toDTO(PaymentEntity payment) {
-		return PaymentDTO.of(payment, LocalDate.now());
+		return PaymentDTO.of(payment, LocalDate.now()).withLedgerAlignment(ledgerAlignment.pendingAlignment(payment).orElse(null));
 	}
 
 	private static double total(List<PaymentEntity> payments) {

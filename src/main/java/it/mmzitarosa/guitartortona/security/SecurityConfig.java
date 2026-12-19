@@ -72,7 +72,7 @@ public class SecurityConfig {
 						// Gli elementi archiviati (eliminati) e il loro ripristino sono riservati agli admin
 						.requestMatchers(HttpMethod.GET, "/api/v1/archive/incomingInvoices", "/api/v1/archive/usedReceipts", "/api/v1/archive/ledger", "/api/v1/archive/payments").hasRole(Roles.ADMIN)
 						.requestMatchers(HttpMethod.PATCH, "/api/v1/incomingInvoice/*/restore", "/api/v1/usedReceipt/*/restore", "/api/v1/ledgerEntry/*/restore",
-								"/api/v1/payment/*/restore", "/api/v1/payment/*/unconfirm").hasRole(Roles.ADMIN)
+								"/api/v1/payment/*/restore", "/api/v1/payment/*/unconfirm", "/api/v1/payment/*/ledger/*").hasRole(Roles.ADMIN)
 						// L'anagrafica clienti (dati personali) si gestisce solo da admin; la scelta di un cliente nella ricevuta usa GET /customers
 						.requestMatchers("/api/v1/customer/**", "/api/v1/archive/customers").hasRole(Roles.ADMIN)
 						// La scelta sul brogliaccio dopo la modifica di una ricevuta registrata spetta all'admin

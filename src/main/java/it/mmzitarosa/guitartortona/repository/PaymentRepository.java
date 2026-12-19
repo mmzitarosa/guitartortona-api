@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public interface PaymentRepository extends JpaRepository<PaymentEntity, Long> {
 
@@ -23,6 +24,8 @@ public interface PaymentRepository extends JpaRepository<PaymentEntity, Long> {
 	/** Scadenze non pagate fino alla data indicata (per il riepilogo della home) */
 	@Query("SELECT p " + VISIBLE + " AND p.paymentDate IS NULL AND p.dueDate <= :until")
 	List<PaymentEntity> findUnpaidUntil(@Param("until") LocalDate until, @Param("completed") Status completed);
+
+	Optional<PaymentEntity> findByLedgerEntryId(Long ledgerEntryId);
 
 	List<PaymentEntity> findAllByInvoiceIdOrderByDueDateAscIdAsc(Long invoiceId);
 
