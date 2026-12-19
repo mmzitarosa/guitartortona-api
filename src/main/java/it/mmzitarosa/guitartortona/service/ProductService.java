@@ -16,7 +16,12 @@ import it.mmzitarosa.guitartortona.repository.ProductRepository;
 import it.mmzitarosa.guitartortona.repository.UsedReceiptRepository;
 import it.mmzitarosa.guitartortona.entity.UsedReceiptEntity;
 import org.hibernate.Hibernate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import it.mmzitarosa.guitartortona.security.CurrentUser;
@@ -62,7 +67,16 @@ public class ProductService {
 		Specification<ProductEntity> spec = ProductSpecification.withFilters(search, description, categoryId == null ? null : categoryService.getCategoryAndDescendantIds(categoryId), brandId, condition, available);
 		if (!currentUser.isAdmin())
 			spec = spec.and(ProductVisibilitySpecification.notOnlyInArchivedPurchases());
-		return PageDTO.of(repository.findAll(spec, pageable).map(ProductListDTO::of));
+		Page<ProductEntity> products = repository.findAll(spec, pageable);
+		Set<Long> adminOnly = adminOnlyIds(products.getContent().stream().map(ProductEntity::getId).toList());
+		return PageDTO.of(products.map(p -> ProductListDTO.of(p, currentUser.isAdmin() ? adminOnly.contains(p.getId()) : null)));
+	}
+
+	/** Tra gli id indicati, quelli dei prodotti visibili solo all'admin (stessa regola della visibilità). */
+	private Set<Long> adminOnlyIds(Collection<Long> ids) {
+		if (!currentUser.isAdmin() || ids.isEmpty()) return Set.of();
+		return repository.findAll(ProductVisibilitySpecification.onlyInArchivedPurchases().and(ProductVisibilitySpecification.hasIdIn(ids)))
+				.stream().map(ProductEntity::getId).collect(Collectors.toSet());
 	}
 
 	/**
@@ -87,7 +101,8 @@ public class ProductService {
 					.filter(UsedReceiptEntity.class::isInstance)
 					.map(p -> ((UsedReceiptEntity) p).getId()).findFirst().orElse(null);
 		}
-		return ProductDetailDTO.of(product, reference, receiptId);
+		Boolean adminOnly = currentUser.isAdmin() ? !adminOnlyIds(List.of(product.getId())).isEmpty() : null;
+		return ProductDetailDTO.of(product, reference, receiptId, adminOnly);
 	}
 
 	/**

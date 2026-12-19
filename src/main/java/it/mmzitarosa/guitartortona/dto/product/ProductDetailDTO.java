@@ -22,13 +22,15 @@ public record ProductDetailDTO(
 		String notes,
 		Integer stock,
 		Integer pendingStock,
-		List<SaleDTO> sales
+		List<SaleDTO> sales,
+		Boolean adminOnly
 ) {
 	/**
 	 * {@code usedReference}: "numero/anno lettera" del prodotto usato registrato, null altrimenti.
 	 * {@code usedReceiptId}: ricevuta dell'usato da cui il prodotto proviene, null per i prodotti nuovi.
+	 * {@code adminOnly}: prodotto visibile solo all'admin; null per gli altri ruoli.
 	 */
-	public static ProductDetailDTO of(ProductEntity entity, String usedReference, Long usedReceiptId) {
+	public static ProductDetailDTO of(ProductEntity entity, String usedReference, Long usedReceiptId, Boolean adminOnly) {
 		return new ProductDetailDTO(
 				entity.getId(),
 				entity.getCode(),
@@ -43,7 +45,8 @@ public record ProductDetailDTO(
 				entity.getNotes(),
 				entity.getStock(),
 				entity.getStockPending(),
-				entity.getSales().stream().map(SaleDTO::of).toList()
+				entity.getSales().stream().map(SaleDTO::of).toList(),
+				adminOnly
 		);
 	}
 }

@@ -5,6 +5,8 @@ import it.mmzitarosa.guitartortona.entity.PurchaseItemEntity;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.util.Collection;
+
 public class ProductVisibilitySpecification {
 
 	private ProductVisibilitySpecification() {}
@@ -14,6 +16,11 @@ public class ProductVisibilitySpecification {
 	 * Serve per i non admin: i prodotti senza acquisti restano visibili.
 	 */
 	public static Specification<ProductEntity> notOnlyInArchivedPurchases() {
+		return Specification.not(onlyInArchivedPurchases());
+	}
+
+	/** Regola di visibilità (unico punto): il prodotto ha acquisti e sono tutti archiviati, quindi lo vede solo l'admin. */
+	public static Specification<ProductEntity> onlyInArchivedPurchases() {
 		return (root, query, cb) -> {
 			Subquery<Long> archived = query.subquery(Long.class);
 			var archivedItem = archived.from(PurchaseItemEntity.class);
@@ -27,8 +34,12 @@ public class ProductVisibilitySpecification {
 					cb.equal(activeItem.get("product"), root),
 					cb.isFalse(activeItem.get("purchase").get("archived")));
 
-			return cb.not(cb.and(cb.exists(archived), cb.not(cb.exists(active))));
+			return cb.and(cb.exists(archived), cb.not(cb.exists(active)));
 		};
+	}
+
+	public static Specification<ProductEntity> hasIdIn(Collection<Long> ids) {
+		return (root, query, cb) -> root.get("id").in(ids);
 	}
 
 	public static Specification<ProductEntity> hasId(Long id) {
