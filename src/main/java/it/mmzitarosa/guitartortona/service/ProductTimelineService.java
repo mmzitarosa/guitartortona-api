@@ -78,7 +78,8 @@ public class ProductTimelineService {
 			sold += sale.getQuantity() == null ? 0 : sale.getQuantity();
 			Double price = full ? sale.getSalePrice() : null;
 			entries.add(Entry.builder().type(SALE).date(sale.getDate()).at(sale.getCreatedDate()).quantity(sale.getQuantity())
-					.price(price).vat(full ? sale.getVat() : null).notes(sale.getNotes()).build());
+					.price(price).vat(full ? sale.getVat() : null).notes(sale.getNotes())
+					.receiptNumber(full ? sale.getReceiptNumber() : null).sales(full ? List.of(new SaleRef(sale.getId(), sale.getQuantity(), sale.getReceiptNumber(), sale.getNotes())) : null).build());
 		}
 
 		stockAdjustmentRepository.findByProductId(productId).forEach(a -> {
@@ -119,7 +120,12 @@ public class ProductTimelineService {
 		String notes = Stream.of(a.notes(), b.notes()).filter(n -> n != null && !n.isBlank()).collect(Collectors.joining("\n"));
 		LocalDateTime at = a.at() == null || (b.at() != null && b.at().isAfter(a.at())) ? b.at() : a.at();
 		return Entry.builder().type(SALE).date(a.date()).at(at).quantity(a.quantity() + b.quantity()).price(a.price()).vat(a.vat())
-				.notes(notes.isEmpty() ? null : notes).build();
+				.notes(notes.isEmpty() ? null : notes).sales(mergedSales(a, b)).build();
+	}
+
+	private List<SaleRef> mergedSales(Entry a, Entry b) {
+		if (a.sales() == null || b.sales() == null) return null;
+		return Stream.concat(a.sales().stream(), b.sales().stream()).toList();
 	}
 
 	/** Acquisto con i valori originali e, per ogni giorno con modifiche, una voce con i valori risultanti. */

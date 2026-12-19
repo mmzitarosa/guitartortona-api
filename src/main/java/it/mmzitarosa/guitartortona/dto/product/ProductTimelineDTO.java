@@ -47,9 +47,13 @@ public record ProductTimelineDTO(int purchased, int sold, List<Entry> entries) {
 			String supplier,
 			Long receiptId,
 			String receiptNumber,
+			List<SaleRef> sales,
 			Set<String> superseded,
 			List<FieldChange> changes
 	) {}
+
+	/** Singola vendita di una voce SALE (che può raggrupparne più di una); data e prezzo sono quelli della voce. */
+	public record SaleRef(Long id, Integer quantity, String receiptNumber, String notes) {}
 
 	public record FieldChange(String field, String oldValue, String newValue) {}
 

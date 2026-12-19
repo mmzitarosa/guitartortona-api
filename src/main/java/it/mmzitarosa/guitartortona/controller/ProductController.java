@@ -74,6 +74,16 @@ public class ProductController {
 		return ResponseEntity.ok(stockAdjustmentService.adjustStock(id, request));
 	}
 
+	@PutMapping("/sale/{id}")
+	public ResponseEntity<ProductDetailDTO> updateSale(@PathVariable long id, @Valid @RequestBody SaleInput request) {
+		return ResponseEntity.ok(saleService.updateSale(id, request));
+	}
+
+	@DeleteMapping("/sale/{id}")
+	public ResponseEntity<ProductDetailDTO> deleteSale(@PathVariable long id) {
+		return ResponseEntity.ok(saleService.deleteSale(id));
+	}
+
 	@PostMapping("/sales")
 	public ResponseEntity<Void> addCartSale(@Valid @RequestBody CartSaleInput request) {
 		saleService.addCartSale(request);
