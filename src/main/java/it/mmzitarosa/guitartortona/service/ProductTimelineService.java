@@ -43,6 +43,7 @@ public class ProductTimelineService {
 	private static final String QUANTITY = "quantity";
 	private static final List<String> COST_FIELDS = List.of("purchasePrice", "vat");
 
+	private final AuditNameResolver nameResolver;
 	private final ProductRepository productRepository;
 	private final PurchaseItemRepository purchaseItemRepository;
 	private final SaleRepository saleRepository;
@@ -196,6 +197,7 @@ public class ProductTimelineService {
 		rows.stream().filter(l -> AuditLogEntity.CREATE.equals(l.getOperation())).forEach(l ->
 				result.add(Entry.builder().type(PRODUCT_CREATED).date(l.getCreatedDate().toLocalDate()).at(l.getCreatedDate()).users(users(List.of(l), admin)).build()));
 
+		AuditNameResolver.Names names = nameResolver.resolve(rows);
 		new TreeMap<>(rows.stream().filter(l -> AuditLogEntity.UPDATE.equals(l.getOperation()) && (full || !PRODUCT_PRICE.equals(l.getField())))
 				.collect(Collectors.groupingBy(l -> l.getCreatedDate().toLocalDate()))).forEach((date, dayRows) -> {
 			Map<String, String[]> net = new LinkedHashMap<>();
@@ -203,7 +205,7 @@ public class ProductTimelineService {
 			List<FieldChange> changes = net.entrySet().stream()
 					.filter(e -> !Objects.equals(e.getValue()[0], e.getValue()[1]))
 					.sorted(Comparator.comparingInt(e -> fieldRank(e.getKey())))
-					.map(e -> new FieldChange(e.getKey(), e.getValue()[0], e.getValue()[1])).toList();
+					.map(e -> new FieldChange(e.getKey(), names.value(e.getKey(), e.getValue()[0]), names.value(e.getKey(), e.getValue()[1]))).toList();
 			if (changes.isEmpty()) return;
 			result.add(Entry.builder().type(PRODUCT_CHANGE).date(date).at(dayRows.get(dayRows.size() - 1).getCreatedDate())
 					.users(users(dayRows, admin)).changes(changes).build());

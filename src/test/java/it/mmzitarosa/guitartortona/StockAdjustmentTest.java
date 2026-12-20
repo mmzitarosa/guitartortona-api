@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.*;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration(JacksonAutoConfiguration.class)
-@Import({AuditEventListener.class, CurrentUser.class, ProductTimelineService.class, StockAdjustmentService.class, ProductService.class, CategoryService.class, BrandService.class})
+@Import({AuditEventListener.class, CurrentUser.class, ProductTimelineService.class, it.mmzitarosa.guitartortona.service.AuditNameResolver.class, StockAdjustmentService.class, ProductService.class, CategoryService.class, BrandService.class})
 class StockAdjustmentTest {
 
 	static final MariaDBContainer<?> MARIADB = new MariaDBContainer<>("mariadb:11").withInitScript("db/migration/init.sql");

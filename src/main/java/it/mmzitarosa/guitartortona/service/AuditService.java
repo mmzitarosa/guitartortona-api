@@ -6,6 +6,7 @@ import it.mmzitarosa.guitartortona.entity.AuditLogEntity;
 import it.mmzitarosa.guitartortona.repository.AuditLogRepository;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -20,6 +21,7 @@ import java.util.List;
 public class AuditService {
 
 	private final AuditLogRepository repository;
+	private final AuditNameResolver nameResolver;
 
 	/** Consultazione per l'admin, con filtri opzionali. */
 	@Transactional(readOnly = true)
@@ -35,12 +37,14 @@ public class AuditService {
 			return cb.and(predicates.toArray(new Predicate[0]));
 		};
 		PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdDate", "id"));
-		return PageDTO.of(repository.findAll(spec, pageable).map(this::toDto));
+		Page<AuditLogEntity> logs = repository.findAll(spec, pageable);
+		AuditNameResolver.Names names = nameResolver.resolve(logs.getContent());
+		return PageDTO.of(logs.map(log -> toDto(log, names)));
 	}
 
-	private AuditLogDTO toDto(AuditLogEntity log) {
-		return new AuditLogDTO(log.getId(), log.getCreatedDate(), log.getUsername(), log.getEntityType(), log.getEntityId(),
-				log.getOperation(), log.getField(), log.getOldValue(), log.getNewValue());
+	private AuditLogDTO toDto(AuditLogEntity log, AuditNameResolver.Names names) {
+		return new AuditLogDTO(log.getId(), log.getCreatedDate(), log.getUsername(), log.getEntityType(), log.getEntityId(), names.of(log),
+				log.getOperation(), log.getField(), names.value(log, log.getOldValue()), names.value(log, log.getNewValue()));
 	}
 
 }

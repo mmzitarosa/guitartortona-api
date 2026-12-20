@@ -9,7 +9,9 @@ import it.mmzitarosa.guitartortona.entity.SupplierEntity;
 import it.mmzitarosa.guitartortona.repository.IncomingInvoiceRepository;
 import it.mmzitarosa.guitartortona.repository.PurchaseItemRepository;
 import it.mmzitarosa.guitartortona.repository.SupplierRepository;
+import it.mmzitarosa.guitartortona.service.AuditNameResolver;
 import it.mmzitarosa.guitartortona.service.ProductTimelineService;
+import it.mmzitarosa.guitartortona.entity.AuditLogEntity;
 import it.mmzitarosa.guitartortona.utils.Constant.Status;
 import it.mmzitarosa.guitartortona.entity.ProductEntity;
 import it.mmzitarosa.guitartortona.repository.CategoryRepository;
@@ -44,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration(JacksonAutoConfiguration.class)
-@Import({AuditEventListener.class, CurrentUser.class, ProductTimelineService.class})
+@Import({AuditEventListener.class, CurrentUser.class, ProductTimelineService.class, AuditNameResolver.class})
 class AuditLogTest {
 
 	static final MariaDBContainer<?> MARIADB = new MariaDBContainer<>("mariadb:11").withInitScript("db/migration/init.sql");
@@ -67,6 +69,7 @@ class AuditLogTest {
 	@Autowired PurchaseItemRepository items;
 	@Autowired SupplierRepository suppliers;
 	@Autowired ProductTimelineService timeline;
+	@Autowired AuditNameResolver resolver;
 
 	private List<Map<String, Object>> log(long productId) {
 		return jdbc.queryForList("SELECT operation, field, old_value, new_value FROM audit_log WHERE entity_type = 'Product' AND entity_id = ? ORDER BY id", productId);
@@ -164,6 +167,35 @@ class AuditLogTest {
 		assertEquals(22.0, changes.get(0).previousVat());
 		assertEquals(2, changes.get(0).quantity());
 		assertEquals("T1", changes.get(0).invoiceNumber());
+	}
+
+
+	// Il registro mostra il nome del prodotto e, per i campi che puntano a un'altra entità, il nome al posto dell'id
+	@Test void resolvesEntityNamesAndReferences() {
+		CategoryEntity category = new CategoryEntity();
+		category.setName("Chitarra");
+		category = categories.save(category);
+		ProductEntity product = new ProductEntity();
+		product.setCategory(category);
+		product.setCondition(ProductCondition.NEW);
+		product.setDescription("Strat");
+		product.setPrice(1.0);
+		product = products.save(product);
+		em.flush();
+		Long productId = product.getId();
+
+		AuditLogEntity created = new AuditLogEntity();
+		created.setEntityType("Product");
+		created.setEntityId(productId);
+		AuditLogEntity categoryChange = new AuditLogEntity();
+		categoryChange.setEntityType("Product");
+		categoryChange.setEntityId(product.getId());
+		categoryChange.setField("category");
+		categoryChange.setNewValue(String.valueOf(category.getId()));
+
+		AuditNameResolver.Names names = resolver.resolve(List.of(created, categoryChange));
+		assertEquals("Strat", names.of(created));
+		assertEquals("Chitarra", names.value(categoryChange, categoryChange.getNewValue()));
 	}
 
 }
